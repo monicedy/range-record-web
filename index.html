@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f1f5f2">
+<meta name="description" content="续航记录 Web，本地保存电车续航、充电与损耗数据。">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'none'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<title>续航记录 · Web</title>
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./styles.css">
+<script type="module" src="./app.mjs"></script>
+</head>
+<body>
+<header class="top">
+ <div class="top-inner">
+  <div class="brand"><img src="./icon.svg" alt="" width="42" height="42"><div><h1>续航记录</h1><span>WEB <span class="version">v1.0.0</span></span></div></div>
+  <div class="local-badge" id="local-badge"><span></span> 本地存储</div>
+ </div>
+</header>
+<main class="shell">
+ <div id="storage-warning" class="notice danger" hidden></div>
+ <nav class="tabs" aria-label="主导航">
+  <button class="tab active" data-tab="range" aria-selected="true">续航趋势</button>
+  <button class="tab" data-tab="charge" aria-selected="false">充电与损耗</button>
+  <button class="tab" data-tab="settings" aria-selected="false">设置与备份</button>
+ </nav>
+ <section id="view-range" class="view">
+  <div class="section-heading"><div><p class="eyebrow">DRIVING INSIGHTS</p><h2>我的续航</h2><p id="latest-info" class="muted"></p></div><button class="primary" id="add-record">＋ 新增记录</button></div>
+  <article class="hero" aria-label="最新表显续航达成率">
+   <div class="hero-content"><p>表显续航达成率</p><div class="hero-value" id="latest-display">—</div><p class="hero-detail" id="latest-display-detail">至少两笔有效总里程记录</p></div>
+   <div class="hero-side"><div><span>最近电量</span><b id="latest-soc">—</b></div><div><span>表显剩余</span><b id="latest-range">—</b></div></div>
+  </article>
+  <div class="metrics-grid">
+   <article class="metric"><span>对官方标称</span><strong id="latest-official">—</strong><small id="official-info">符合条件的放电区间</small></article>
+   <article class="metric"><span>估算百公里电耗</span><strong id="latest-consumption">—</strong><small id="consumption-info">kWh/100 km · 非实测</small></article>
+   <article class="metric"><span>最新累计总里程</span><strong id="latest-odo">—</strong><small>实际里程唯一来源</small></article>
+  </div>
+  <article class="panel chart-panel">
+   <div class="panel-head"><div><h3>历史趋势</h3><p class="muted">按记录保留每个观测，按日汇总可确认区间</p></div><div class="segmented" id="period-controls"><button data-period="record" class="active" aria-pressed="true">按记录</button><button data-period="day" aria-pressed="false">按日</button></div></div>
+   <div class="metric-tabs" id="metric-controls"><button data-metric="display" class="active" aria-pressed="true">表显达成</button><button data-metric="official" aria-pressed="false">官标达成</button><button data-metric="soc" aria-pressed="false">电量</button><button data-metric="consumption" aria-pressed="false">电耗</button><button data-metric="mileage" aria-pressed="false">里程</button></div>
+   <div class="chart-detail"><div><span id="selected-date">暂无数据</span><strong id="selected-value">—</strong><span id="selected-mileage" class="muted"></span><span id="selected-formula" class="muted"></span></div><div class="arrow-controls"><button id="chart-prev" aria-label="上一项">‹</button><button id="chart-next" aria-label="下一项">›</button></div></div>
+   <div id="chart" class="chart" role="img" aria-label="续航趋势图"></div>
+   <p class="caption">表显达成率＝实际总里程增量 ÷ 表显下降量 × 100%。未下降或充电区间不计算；跨午夜非零里程不会硬分摊到某一天。</p>
+  </article>
+  <article class="panel">
+   <div class="panel-head"><div><h3>历史记录 <span class="count" id="record-count">0</span></h3><p class="muted">按记录时间排序，支持补录、修改及删除</p></div><button class="secondary" id="import-from-range">导入备份</button></div>
+   <div id="records" class="record-list"></div>
+  </article>
+ </section>
+ <section id="view-charge" class="view" hidden>
+  <div class="section-heading"><div><p class="eyebrow">CHARGING LEDGER</p><h2>充电与损耗</h2><p class="muted">电表取电与电池充入分别记录</p></div><button class="primary" id="add-charge">＋ 记一笔</button></div>
+  <div class="charge-hero panel"><p>已记录取电总量</p><strong id="grid-total">—</strong><div class="charge-cost">电费 <b id="cost-total">—</b><span>电价 ¥0.50/kWh</span></div></div>
+  <div class="metrics-grid"><article class="metric"><span>已匹配电池充入</span><strong id="battery-total">—</strong><small>仅有效配对</small></article><article class="metric"><span>充电损耗</span><strong id="loss-total">—</strong><small id="loss-info">缺数据不算</small></article><article class="metric"><span>每公里电费</span><strong id="cost-km">—</strong><small>同区间完整总里程</small></article></div>
+  <article class="panel"><div class="panel-head"><div><h3>每日电量账本</h3><p id="ledger-info" class="muted"></p></div><label class="filter-label">期间<select id="month-filter"><option value="">全部记录</option></select></label></div>
+   <div id="charges" class="record-list"></div><p class="caption">同一天只有一笔电表合计；重复录入会要求确认替换，不累加。缺日期或里程边界时，每公里电费保持不可用。</p>
+  </article>
+ </section>
+ <section id="view-settings" class="view" hidden>
+  <div class="section-heading"><div><p class="eyebrow">LOCAL WORKSPACE</p><h2>设置与备份</h2><p class="muted">你的记录由你所在的浏览器保存。</p></div></div>
+  <article class="panel"><h3>车辆参数</h3><p class="muted">表显达成率无需车辆参数。官标达成率和估算电耗需要下列设置；导入安卓备份可自动恢复。</p><form id="config-form" class="form-grid"><label>电池容量（kWh）<input id="capacity" type="number" min="0.001" step="any" inputmode="decimal" placeholder="请输入车辆容量"></label><label>官方标称续航（km）<input id="rated" type="number" min="0.001" step="any" inputmode="decimal" placeholder="请输入官方续航"></label><button class="primary" type="submit">保存参数</button></form></article>
+  <article class="panel"><h3>本地数据与备份</h3><p id="storage-info" class="muted"></p><div class="backup-actions"><button class="primary" id="export-json">导出 JSON 备份</button><button class="secondary" id="import-json">导入 Android / Web 备份</button></div><p class="caption">导入前完整验证，替换前明确确认。旧版 JSON 没有充电账本时保留当前账本。建议定期备份，因为清除浏览器网站数据或更换浏览器会丢失本地记录。</p><p class="caption">网页不向 GitHub 或服务器上传录入信息、备份或截图；GitHub Pages 只提供静态网页。浏览器同一站点域名下的其他页面可能共享本地存储权限，存储不是密码保险箱。本版支持手动录入与 JSON，暂未移植安卓 ML Kit 截图 OCR。</p><button class="danger-button" id="clear-data">清空本地数据</button></article>
+  <article class="panel"><h3>计算口径</h3><div class="rules"><p><b>实际里程：</b>两次有效累计总里程之差。截图旧当日里程保留在 JSON 中，但不参与计算。</p><p><b>表显达成：</b>实际公里 ÷ 表显剩余续航下降公里 × 100%，例如 30 ÷ 25 = 120%。表显不下降时不计算。</p><p><b>官标达成：</b>实际公里 ÷（官标里程 × SOC 下降比例）× 100%。估算电耗＝电池容量 × SOC 下降比例 ÷ 实际公里 × 100。两项均要求同一放电区间累计至少 5 km、SOC 下降至少 3 个百分点。</p><p><b>每日汇总：</b>只汇总能确定属于该日的区间，非零跨日路程不强行分配；只覆盖部分时段要明确标注。比例按匹配的分子与分母合计，不平均各段百分比。</p></div></article>
+ </section>
+ <footer>续航记录 Web v1.0.0 · 浏览器本地数据 · 不依赖后端</footer>
+</main>
+<dialog id="record-dialog"><form id="record-form"><div class="dialog-head"><h2 id="record-title">新增续航记录</h2><button class="dialog-close" type="button" data-close="record-dialog" aria-label="关闭">×</button></div>
+ <label>记录时间<input required id="record-time" type="datetime-local" step="1"></label>
+ <div class="form-grid"><label>剩余电量（%）<input required id="record-soc" type="number" min="0" max="100" step="1" inputmode="numeric"></label><label>表显续航（km）<input required id="record-range" type="number" min="0" step="any" inputmode="decimal"></label></div>
+ <label>累计总里程（km，可选）<input id="record-odo" type="number" min="0" step="any" inputmode="decimal" placeholder="里程对比唯一来源"></label>
+ <label class="check"><input id="record-charge" type="checkbox"> 这是充电后首次记录</label><p class="caption">缺总里程允许保存电量，但不会生成虚假的里程或达成率。</p>
+ <button class="primary full" type="submit">保存记录</button></form></dialog>
+<dialog id="charge-dialog"><form id="charge-form"><div class="dialog-head"><h2 id="charge-title">新增充电记录</h2><button class="dialog-close" type="button" data-close="charge-dialog" aria-label="关闭">×</button></div><label>电表日期<input id="charge-date" type="date" required></label><label>电表取电（kWh）<input id="charge-grid" type="number" min="0" max="1000" step="0.001" required inputmode="decimal"></label><label>电池充入（kWh，可选）<input id="charge-battery" type="number" min="0" max="1000" step="0.001" inputmode="decimal"></label><label class="check"><input id="charge-estimated" type="checkbox"> 电池充入量是估算值</label><p class="caption">同日合计取电量，勿重复累加。未填写电池充入量则不计算该日损耗。</p><button class="primary full" type="submit">保存账本</button></form></dialog>
+<input type="file" accept=".json,application/json" id="backup-file" hidden>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+</body></html>
